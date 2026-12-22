@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="اختبار محرك RIFE لتوليد إطار وسيط بين إطارين من الفيديو باستخدام الذكاء الاصطناعي داخل المتصفح.">
+<title>VISION HD AI — مختبر سلاسة الحركة</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--panel:#141a29;--line:#29334a;--muted:#9aa5ba;--text:#f4f6fb;--accent:#9b83ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#28204b 0,transparent 35%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:900px;margin:auto;padding:22px 14px 50px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:24px}.brand{font-weight:900;letter-spacing:.06em}.brand span{color:var(--accent)}a{color:#b9aaff}
+h1{font-size:clamp(25px,5vw,38px);margin:0 0 8px}.lead{color:var(--muted);line-height:1.8;margin:0 0 20px}
+.card{background:linear-gradient(160deg,#192033,#101522);border:1px solid var(--line);border-radius:18px;padding:17px;margin:14px 0}
+label{display:block;margin-bottom:8px;font-size:14px;color:#d9deea}
+input[type=file]{width:100%;padding:12px;background:#0b1020;border:1px solid var(--line);border-radius:10px;color:#dce3f2}
+video{display:block;width:100%;max-height:330px;background:#000;border-radius:12px;margin-top:12px}
+button{width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(100deg,#7548e8,#3978e8);color:white;font-weight:800;font-size:15px;margin-top:12px}
+button:disabled{opacity:.45}
+.status{background:#0b1020;border:1px solid var(--line);border-radius:11px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.7;margin-top:12px;white-space:pre-line}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.sample{min-width:0}.sample canvas{width:100%;height:auto;background:#000;border-radius:9px;display:block}.sample small{display:block;text-align:center;color:var(--muted);margin-top:7px}
+.meter{height:9px;background:#283044;border-radius:20px;overflow:hidden;margin-top:10px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#60a5fa)}
+.note{font-size:12px;color:var(--muted);line-height:1.8}.back{display:inline-block;margin-top:14px;text-decoration:none}
+@media(max-width:560px){main{padding:16px 11px 35px}.card{padding:13px}.grid{gap:5px}.sample small{font-size:10px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.js"></script>
+</head>
+<body><main>
+<header class="top"><div class="brand">VISION <span>HD</span> AI</div><div class="note">مختبر تجريبي مستقل</div></header>
+<h1>اختبار توليد الإطارات الوسيطة</h1>
+<p class="lead">هذا الاختبار يشغّل نموذج RIFE v4.9 ليولّد إطاراً جديداً بين إطارين من فيديو تختاره. لا يغيّر الفيديو الأصلي ولا يصدّر ملفاً نهائياً بعد.</p>
+<section class="card">
+<label for="videoFile">1. اختر فيديو قصيراً من جهازك</label>
+<input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime">
+<video id="sourceVideo" controls playsinline preload="metadata" style="display:none"></video>
+<div id="fileInfo" class="status">لم يتم اختيار فيديو بعد.</div>
+<button id="runBtn" disabled>2. اختبر توليد إطار وسيط</button>
+<div class="meter" id="meter" hidden><i id="meterBar"></i></div>
+<div id="status" class="status">سيتم تشغيل النموذج داخل المتصفح. قد يحتاج أول تشغيل إلى تنزيل النموذج (نحو 21.5 MB).</div>
+</section>
+<section class="card">
+<label>3. مقارنة الإطارات</label>
+<div class="grid">
+<div class="sample"><canvas id="frameA" width="32" height="32"></canvas><small>الإطار الأول</small></div>
+<div class="sample"><canvas id="frameMid" width="32" height="32"></canvas><small>الإطار الوسيط المولّد</small></div>
+<div class="sample"><canvas id="frameB" width="32" height="32"></canvas><small>الإطار الثاني</small></div>
+</div>
+<div id="resultInfo" class="status">ستظهر المقارنة بعد انتهاء الاختبار.</div>
+</section>
+<p class="note">مهم: هذا إثبات أولي لتشغيل نموذج الاستيفاء فقط. لا يعني نجاحه بعدُ أن الهاتف يستطيع معالجة فيديو كامل بسرعة 60 إطاراً/ثانية. لا تغلق الصفحة أثناء الاختبار. المعالجة محلية، لكن تنزيل النموذج ومكتبة التشغيل يتطلب اتصالاً بالإنترنت.</p>
+<a class="back" href="/">← العودة إلى VISION HD AI</a>
+</main>
+<script>
+(function(){
+const MODEL_URL='https://huggingface.co/edgetools/rife/resolve/main/rife49.onnx';
+const ORT_BASE='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const video=document.getElementById('sourceVideo');
+const fileInput=document.getElementById('videoFile');
+const runBtn=document.getElementById('runBtn');
+const status=document.getElementById('status');
+const fileInfo=document.getElementById('fileInfo');
+const resultInfo=document.getElementById('resultInfo');
+const meter=document.getElementById('meter');
+const meterBar=document.getElementById('meterBar');
+const canvases=[document.getElementById('frameA'),document.getElementById('frameMid'),document.getElementById('frameB')];
+let fileUrl=null,session=null,sessionProvider='',busy=false;
+function say(message){status.textContent=message}
+function progress(value){meter.hidden=false;meterBar.style.width=Math.max(0,Math.min(100,value))+'%'}
+function waitEvent(target,event){return new Promise(function(resolve,reject){const done=function(){cleanup();resolve()};const fail=function(){cleanup();reject(new Error('تعذّر فك إطار الفيديو.'))};const cleanup=function(){target.removeEventListener(event,done);target.removeEventListener('error',fail)};target.addEventListener(event,done,{once:true});target.addEventListener('error',fail,{once:true})})}
+async function seek(time){
+ if(Math.abs(video.currentTime-time)<0.0005&&video.readyState>=2)return;
+ const p=waitEvent(video,'seeked');video.currentTime=time;await p;
+ if(video.readyState<2)await waitEvent(video,'loadeddata');
+}
+fileInput.addEventListener('change',function(){
+ const file=fileInput.files&&fileInput.files[0];if(!file)return;
+ if(fileUrl)URL.revokeObjectURL(fileUrl);
+ fileUrl=URL.createObjectURL(file);video.src=fileUrl;video.style.display='block';runBtn.disabled=true;
+ video.onloadedmetadata=function(){
+  fileInfo.textContent='الملف: '+file.name+'\nالدقة: '+video.videoWidth+' × '+video.videoHeight+'\nالمدة: '+video.duration.toFixed(2)+' ثانية';
+  if(!Number.isFinite(video.duration)||video.duration<0.08){say('الفيديو أقصر من أن نختبر إطارين.');return}
+  runBtn.disabled=false;say('الفيديو جاهز. اضغط زر الاختبار.');
+ };
+});
+function makeTensor(canvas){
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+ const w=canvas.width,h=canvas.height,size=w*h;
+ const data=new Float32Array(3*size);
+ for(let i=0;i<size;i++){data[i]=pixels[i*4]/255;data[size+i]=pixels[i*4+1]/255;data[size*2+i]=pixels[i*4+2]/255}
+ return new ort.Tensor('float32',data,[1,3,h,w]);
+}
+function resizeCanvas(source,dest){
+ const maxSide=640,scale=Math.min(1,maxSide/Math.max(source.videoWidth,source.videoHeight));
+ const w=Math.max(32,Math.round((source.videoWidth*scale)/32)*32);
+ const h=Math.max(32,Math.round((source.videoHeight*scale)/32)*32);
+ dest.width=w;dest.height=h;
+ const ctx=dest.getContext('2d',{willReadFrequently:true});
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,w,h);
+}
+function drawOutput(tensor,canvas){
+ const data=tensor.data,w=tensor.dims[3],h=tensor.dims[2],size=w*h;
+ canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d');
+ const image=ctx.createImageData(w,h);
+ for(let i=0;i<size;i++){
+  image.data[i*4]=Math.round(Math.max(0,Math.min(1,data[i]))*255);
+  image.data[i*4+1]=Math.round(Math.max(0,Math.min(1,data[size+i]))*255);
+  image.data[i*4+2]=Math.round(Math.max(0,Math.min(1,data[size*2+i]))*255);
+  image.data[i*4+3]=255;
+ }
+ ctx.putImageData(image,0,0);
+}
+async function loadModel(){
+ if(session)return;
+ if(!window.ort)throw new Error('لم يتم تحميل مكتبة ONNX Runtime. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+ ort.env.wasm.wasmPaths=ORT_BASE;
+ ort.env.logLevel='error';
+ say('جارٍ تنزيل نموذج RIFE v4.9 (نحو 21.5 MB)…');progress(4);
+ const response=await fetch(MODEL_URL);
+ if(!response.ok)throw new Error('تعذّر تنزيل نموذج RIFE. رمز الاستجابة: '+response.status);
+ let buffer;
+ if(response.body&&response.body.getReader){
+  const reader=response.body.getReader(),parts=[];let received=0;
+  const total=Number(response.headers.get('content-length'))||22500000;
+  while(true){const part=await reader.read();if(part.done)break;parts.push(part.value);received+=part.value.length;progress(5+Math.min(65,received/total*65))}
+  const merged=new Uint8Array(received);let offset=0;for(const part of parts){merged.set(part,offset);offset+=part.length}buffer=merged.buffer;
+ }else{buffer=await response.arrayBuffer();progress(70)}
+ say('تم تنزيل النموذج. جارٍ تهيئة محرك الاستدلال…');progress(73);
+ if(navigator.gpu){
+  try{session=await ort.InferenceSession.create(buffer,{executionProviders:['webgpu'],graphOptimizationLevel:'all'});sessionProvider='WebGPU'}
+  catch(gpuError){say('لم ينجح تشغيل WebGPU؛ نجرب وضع CPU المتوافق…');session=null}
+ }
+ if(!session){session=await ort.InferenceSession.create(buffer,{executionProviders:['wasm'],graphOptimizationLevel:'all'});sessionProvider='WASM / CPU'}
+ progress(82);
+}
+runBtn.addEventListener('click',async function(){
+ if(busy||!video.src)return;
+ busy=true;runBtn.disabled=true;resultInfo.textContent='جارٍ التحضير…';const started=performance.now();
+ try{
+  await loadModel();
+  const duration=video.duration;
+  const t0=Math.min(Math.max(0.04,duration*0.35),Math.max(0,duration-0.045));
+  const frameGap=Math.min(1/30,Math.max(0.01,(duration-t0)/2));
+  await seek(t0);resizeCanvas(video,canvases[0]);
+  await seek(t0+frameGap);resizeCanvas(video,canvases[2]);
+  if(canvases[0].width!==canvases[2].width||canvases[0].height!==canvases[2].height)throw new Error('تعذّر توحيد أبعاد الإطارين.');
+  say('تم استخراج الإطارين. يجري الآن توليد إطار جديد بينهما باستخدام RIFE…');progress(86);
+  const feeds={
+   img0:makeTensor(canvases[0]),
+   img1:makeTensor(canvases[2]),
+   timestep:new ort.Tensor('float32',new Float32Array([0.5]),[1])
+  };
+  const outputs=await session.run(feeds);
+  const output=outputs.output||outputs[session.outputNames[0]];
+  if(!output)throw new Error('لم يُرجع النموذج إطاراً وسيطاً بالاسم المتوقع.');
+  drawOutput(output,canvases[1]);progress(100);
+  const elapsed=((performance.now()-started)/1000).toFixed(2);
+  resultInfo.textContent='نجح توليد إطار وسيط جديد.\nمحرك التشغيل: '+sessionProvider+'\nزمن الاختبار (يشمل التحميل إن كان أول تشغيل): '+elapsed+' ثانية\nأبعاد الإطار: '+output.dims[3]+' × '+output.dims[2];
+  say('نجح اختبار RIFE. تمت معالجة إطار وسيط واحد داخل المتصفح. هذا لا يثبت بعد سرعة معالجة فيديو كامل.');
+ }catch(error){say('فشل الاختبار: '+(error&&error.message?error.message:String(error)));resultInfo.textContent='لم تكتمل عملية توليد الإطار. أرسل نص الخطأ لنشخّصه.'}
+ finally{busy=false;runBtn.disabled=false}
+});
+})();
+</script></body></html>
