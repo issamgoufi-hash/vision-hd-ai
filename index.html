@@ -83,7 +83,11 @@ processBtn.addEventListener('click',async()=>{
    ctx.filter='brightness('+brightness+') contrast('+contrast+') saturate('+saturation+')';
    ctx.drawImage(video,0,0,outW,outH);ctx.filter='none';
    const p=video.duration?Math.min(99,video.currentTime/video.duration*100):0;
-   progress.value=p;progressText.textContent='جارٍ تسجيل الفيديو… '+Math.floor(p)+'%';
+   progress.value=p;
+   const elapsedSec=Math.max(0,(performance.now()-startedAt)/1000);
+   const remainingSec=p>0?Math.max(0,elapsedSec*(100-p)/p):NaN;
+   const clock=(v)=>{if(!Number.isFinite(v))return '--:--';v=Math.max(0,Math.floor(v));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
+   progressText.textContent='جارٍ التحسين — '+Math.floor(p)+'% | المنقضي: '+clock(elapsedSec)+' | المتبقي تقريباً: '+clock(remainingSec);
    if(video.ended){if(recorder.state!=='inactive')recorder.stop();return}
    raf=requestAnimationFrame(draw);
   };
