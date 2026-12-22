@@ -6,8 +6,8 @@
 <header class="top"><div class="brand">VISION <span>HD</span> AI</div><div class="tag">VIDEO ENHANCER · BETA</div></header>
 <section class="hero"><h1>اجعل فيديوهاتك <span class="grad">أكثر وضوحاً</span></h1><p>ارفع الفيديو، اختر إعدادات التحسين، واستعد لنتيجة أكثر نقاءً وسلاسة. هذه النسخة تعرض الفيديو ومعلوماته محلياً؛ هذه النسخة تنفّذ تحسينات أساسية وإعادة ترميز داخل متصفحك، دون رفع الفيديو إلى خادم.</p></section>
 <section class="layout"><div class="card"><h2>① أضف الفيديو</h2><label class="drop" id="drop"><input id="file" type="file" accept="video/mp4,video/quicktime,video/webm" hidden><div><div class="upicon">⇧</div><strong>اضغط لاختيار فيديو أو اسحبه هنا</strong><small>MP4 · MOV · WebM — تتم معاينة الملف داخل جهازك</small></div></label><div class="filemeta" id="meta"></div><video id="preview" class="preview" controls playsinline></video><div class="status" id="status"><b>المعالجة المحلية جاهزة</b>لن يُرفع الفيديو إلى خادم. التحسين هنا أساسي وليس ترميماً بالذكاء الاصطناعي.</div><div id="progressWrap" style="display:none;margin-top:12px"><progress id="progress" max="100" value="0" style="width:100%;height:12px"></progress><small id="progressText" style="display:block;color:#cbd5e1;margin-top:6px">جارٍ التحضير…</small></div><div id="resultWrap" style="display:none;margin-top:16px"><h2>③ النتيجة</h2><video id="resultVideo" controls playsinline style="width:100%;max-height:380px;background:#000;border-radius:12px"></video><a id="download" download="vision-hd-enhanced.webm" style="display:block;text-align:center;margin-top:12px;padding:13px;border-radius:10px;background:#245caa;color:white;text-decoration:none;font-weight:700">تنزيل الفيديو المحسّن (WebM)</a></div></div>
-<div class="card"><h2>② إعدادات التحسين</h2><div class="controls"><div class="field"><label for="resolution">الدقة المستهدفة</label><select id="resolution"><option>720p HD</option><option selected>1080p Full HD</option><option>4K (تجريبي)</option></select></div><div class="field"><label for="fps">معدل الإطارات</label><select id="fps"><option selected>30 FPS</option><option>24 FPS</option><option>60 FPS</option></select></div><div class="field"><label for="denoise">تقليل التشويش</label><select id="denoise" disabled><option selected>غير متاح دون نموذج متخصص</option></select></div><div class="field"><label for="detail">قوة التباين</label><select id="detail"><option>خفيف</option><option selected>متوازن</option><option>مرتفع</option></select></div></div>
-<div class="checks"><label class="check"><input type="checkbox" disabled> تثبيت اهتزاز الفيديو — غير متاح بعد</label><label class="check"><input type="checkbox" checked> الحفاظ على الصوت الأصلي</label><label class="check"><input type="checkbox" disabled> ترميم الوجوه والملامح — يحتاج نموذج ذكاء اصطناعي</label></div><button class="btn" id="processBtn" type="button" disabled style="opacity:.5;cursor:not-allowed">ابدأ التحسين على جهازك</button><p style="color:#9aa5ba;font-size:12px;line-height:1.7;margin:10px 0 0">ملاحظة: المعالجة تتم بسرعة التشغيل الفعلية تقريباً. التصدير WebM، وإعادة التحجيم لا تعيد تفاصيل مفقودة مثل نماذج الذكاء الاصطناعي.</p><div class="steps"><div class="step"><span class="num">1</span><span>إعادة تحجيم الفيديو إلى الدقة المختارة؛ لا تستعيد هذه الخطوة التفاصيل المفقودة.</span></div><div class="step"><span class="num">2</span><span>تعديل خفيف للسطوع والتباين وتشبع الألوان.</span></div><div class="step"><span class="num">3</span><span>تسجيل الفيديو الناتج بصيغة WebM في الوقت الفعلي، مع محاولة الاحتفاظ بالصوت.</span></div></div></div></section>
+<div class="card"><h2>② إعدادات التحسين</h2><div class="controls"><div class="field"><label for="resolution">الدقة المستهدفة</label><select id="resolution"><option selected>720p HD</option><option>1080p Full HD</option><option>4K (تجريبي)</option></select></div><div class="field"><label for="fps">معدل الإطارات</label><select id="fps"><option selected>30 FPS</option><option>24 FPS</option><option>60 FPS</option></select></div><div class="field"><label for="denoise">تقليل التشويش</label><select id="denoise" disabled><option selected>غير متاح دون نموذج متخصص</option></select></div><div class="field"><label for="detail">قوة التباين</label><select id="detail"><option>خفيف</option><option selected>متوازن</option><option>مرتفع</option></select></div></div>
+<div class="checks"><label class="check"><input type="checkbox" disabled> تثبيت اهتزاز الفيديو — غير متاح بعد</label><label class="check"><input type="checkbox" checked> الحفاظ على الصوت الأصلي</label><label class="check"><input type="checkbox" disabled> ترميم الوجوه والملامح — يحتاج نموذج ذكاء اصطناعي</label></div><button class="btn" id="processBtn" type="button" disabled style="opacity:.5;cursor:not-allowed">ابدأ التحسين على جهازك</button><p style="color:#9aa5ba;font-size:12px;line-height:1.7;margin:10px 0 0">ملاحظة: المعالجة تتم بسرعة التشغيل الفعلية تقريباً. التصدير WebM، وإعادة التحجيم لا تعيد تفاصيل مفقودة مثل نماذج الذكاء الاصطناعي.</p><div class="steps"><div class="step"><span class="num">1</span><span>إعادة تحجيم الفيديو إلى الدقة المختارة؛ لا تستعيد هذه الخطوة التفاصيل المفقودة.</span></div><div class="step"><span class="num">2</span><span>تعديل خفيف للسطوع والتباين وتشبع الألوان.</span></div><div class="step"><span class="num">3</span><span>التقاط الإطارات بعد فك ترميزها عند دعم المتصفح، ثم تسجيلها بصيغة WebM مع محاولة الاحتفاظ بالصوت.</span></div></div></div></section>
 <p class="foot">الخصوصية: تتم معاينة الفيديو محلياً في المتصفح ولا يتم رفعه إلى خادم في هذه النسخة. رفع الدقة لا يستعيد تفاصيل غير موجودة في المصدر، والنتيجة تعتمد على جودة الفيديو الأصلي.</p></main>
 <script>
 const input=document.getElementById('file'),drop=document.getElementById('drop'),video=document.getElementById('preview'),meta=document.getElementById('meta');
@@ -41,8 +41,8 @@ processBtn.addEventListener('click',async()=>{
  if(!('captureStream'in HTMLCanvasElement.prototype)||!window.MediaRecorder){setStatus('المتصفح غير مدعوم','جرّب Google Chrome محدّثاً على جهاز يدعم تسجيل Canvas.');return}
  const mime=supportedMime();if(!mime){setStatus('صيغة التصدير غير مدعومة','هذا المتصفح لا يدعم تسجيل WebM عبر MediaRecorder.');return}
  busy=true;processBtn.disabled=true;processBtn.textContent='جارٍ التحسين…';progressWrap.style.display='block';resultWrap.style.display='none';progress.value=0;
- let canvas,stream,recorder,chunks=[],raf=0,stopped=false,timerId=0;
- const finishError=(msg)=>{if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch(e){}busy=false;processBtn.disabled=false;processBtn.textContent='إعادة المحاولة';setStatus('تعذّرت المعالجة',msg)};
+ let canvas,stream,recorder,chunks=[],raf=0,videoFrameCallbackId=0,canvasTrack=null,manualFrameCapture=false,stopped=false,timerId=0;
+ const finishError=(msg)=>{if(raf)cancelAnimationFrame(raf);if(videoFrameCallbackId&&video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(videoFrameCallbackId);if(timerId)clearInterval(timerId);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch(e){}busy=false;processBtn.disabled=false;processBtn.textContent='إعادة المحاولة';setStatus('تعذّرت المعالجة',msg)};
  try{
   video.pause();video.currentTime=0;
   // Start playback immediately inside the user's tap, before any await,
@@ -60,14 +60,18 @@ processBtn.addEventListener('click',async()=>{
   const brightness=1.02;
   const contrast=detail===2?1.13:detail===0?1.04:1.08;
   const saturation=1.04;
-  stream=canvas.captureStream(fps);
+  manualFrameCapture=typeof video.requestVideoFrameCallback==='function';
+  stream=canvas.captureStream(manualFrameCapture?0:fps);
+  canvasTrack=stream.getVideoTracks()[0];
+  manualFrameCapture=manualFrameCapture&&!!canvasTrack&&typeof canvasTrack.requestFrame==='function';
+  if(!manualFrameCapture){stream.getTracks().forEach(t=>t.stop());stream=canvas.captureStream(fps);canvasTrack=stream.getVideoTracks()[0];}
   const capture=video.captureStream?video.captureStream():video.mozCaptureStream?video.mozCaptureStream():null;
   if(capture)capture.getAudioTracks().forEach(t=>stream.addTrack(t));
   recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.min(16000000,Math.max(2500000,outW*outH*fps*0.08))});
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onerror=()=>finishError('حدث خطأ أثناء تسجيل الفيديو. جرّب دقة أقل أو مقطعاً أقصر.');
   recorder.onstop=()=>{
-   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);
+   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(videoFrameCallbackId&&video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(videoFrameCallbackId);if(timerId)clearInterval(timerId);
    stream.getTracks().forEach(t=>t.stop());
    if(!chunks.length){finishError('لم ينتج المتصفح ملف فيديو.');return}
    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
@@ -84,18 +88,34 @@ processBtn.addEventListener('click',async()=>{
   const clock=(v)=>{if(!Number.isFinite(v))return '--:--';v=Math.max(0,Math.floor(v));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
   const updateTimer=()=>{const elapsedSec=Math.max(0,(performance.now()-startedAt)/1000);const current=Number.isFinite(video.currentTime)?video.currentTime:0;const duration=Number.isFinite(video.duration)?video.duration:0;const p=duration>0?Math.min(99,current/duration*100):0;const remainingSec=current>0?Math.max(0,elapsedSec*(duration-current)/current):Math.max(0,duration-current);progressText.textContent='جارٍ التحسين — '+Math.floor(p)+'% | المنقضي: '+clock(elapsedSec)+' | المتبقي تقريباً: '+clock(remainingSec)};
   timerId=setInterval(updateTimer,500);updateTimer();
-  const draw=()=>{
-   if(stopped||recorder.state==='inactive')return;
+  const drawFrame=()=>{
+   if(stopped||recorder.state==='inactive'||video.readyState<2)return;
    ctx.filter='brightness('+brightness+') contrast('+contrast+') saturate('+saturation+')';
    ctx.drawImage(video,0,0,outW,outH);ctx.filter='none';
+   // With manual capture, submit exactly the decoded video frame just drawn.
+   if(manualFrameCapture&&canvasTrack)canvasTrack.requestFrame();
    const p=video.duration?Math.min(99,video.currentTime/video.duration*100):0;
-   progress.value=p;
-   updateTimer();
+   progress.value=p;updateTimer();
+  };
+  const drawFallback=()=>{
+   if(stopped||recorder.state==='inactive')return;
+   drawFrame();
    if(video.ended){if(recorder.state!=='inactive')recorder.stop();return}
-   raf=requestAnimationFrame(draw);
+   raf=requestAnimationFrame(drawFallback);
   };
   video.onended=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
-  await playbackPromise;draw();
+  await playbackPromise;
+  if(manualFrameCapture){
+   const onVideoFrame=()=>{
+    if(stopped||recorder.state==='inactive')return;
+    drawFrame();
+    if(video.ended){if(recorder.state!=='inactive')recorder.stop();return}
+    videoFrameCallbackId=video.requestVideoFrameCallback(onVideoFrame);
+   };
+   videoFrameCallbackId=video.requestVideoFrameCallback(onVideoFrame);
+  }else{
+   drawFallback();
+  }
   setStatus('المعالجة جارية على جهازك','لا تغلق الصفحة ولا تنتقل إلى تطبيق آخر حتى يكتمل تسجيل الفيديو.');
  }catch(err){finishError(err&&err.message?err.message:'تحقّق من مساحة التخزين ودعم المتصفح.')}
 });
