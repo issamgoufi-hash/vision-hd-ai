@@ -41,8 +41,8 @@ processBtn.addEventListener('click',async()=>{
  if(!('captureStream'in HTMLCanvasElement.prototype)||!window.MediaRecorder){setStatus('المتصفح غير مدعوم','جرّب Google Chrome محدّثاً على جهاز يدعم تسجيل Canvas.');return}
  const mime=supportedMime();if(!mime){setStatus('صيغة التصدير غير مدعومة','هذا المتصفح لا يدعم تسجيل WebM عبر MediaRecorder.');return}
  busy=true;processBtn.disabled=true;processBtn.textContent='جارٍ التحسين…';progressWrap.style.display='block';resultWrap.style.display='none';progress.value=0;
- let canvas,stream,recorder,chunks=[],raf=0,stopped=false;
- const finishError=(msg)=>{if(raf)cancelAnimationFrame(raf);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch(e){}busy=false;processBtn.disabled=false;processBtn.textContent='إعادة المحاولة';setStatus('تعذّرت المعالجة',msg)};
+ let canvas,stream,recorder,chunks=[],raf=0,stopped=false,timerId=0;
+ const finishError=(msg)=>{if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch(e){}busy=false;processBtn.disabled=false;processBtn.textContent='إعادة المحاولة';setStatus('تعذّرت المعالجة',msg)};
  try{
   video.pause();video.currentTime=0;await new Promise((resolve,reject)=>{if(video.readyState>=2)return resolve();video.onloadeddata=resolve;video.onerror=reject});
   const heightChoice=document.getElementById('resolution').selectedIndex;
@@ -64,7 +64,7 @@ processBtn.addEventListener('click',async()=>{
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onerror=()=>finishError('حدث خطأ أثناء تسجيل الفيديو. جرّب دقة أقل أو مقطعاً أقصر.');
   recorder.onstop=()=>{
-   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);
+   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);
    stream.getTracks().forEach(t=>t.stop());
    if(!chunks.length){finishError('لم ينتج المتصفح ملف فيديو.');return}
    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
