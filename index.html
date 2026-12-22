@@ -67,7 +67,7 @@ processBtn.addEventListener('click',async()=>{
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onerror=()=>finishError('حدث خطأ أثناء تسجيل الفيديو. جرّب دقة أقل أو مقطعاً أقصر.');
   recorder.onstop=()=>{
-   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);if(timerId)clearInterval(timerId);
+   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);
    stream.getTracks().forEach(t=>t.stop());
    if(!chunks.length){finishError('لم ينتج المتصفح ملف فيديو.');return}
    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
@@ -95,7 +95,7 @@ processBtn.addEventListener('click',async()=>{
    raf=requestAnimationFrame(draw);
   };
   video.onended=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
-  await video.play();draw();
+  await playbackPromise;draw();
   setStatus('المعالجة جارية على جهازك','لا تغلق الصفحة ولا تنتقل إلى تطبيق آخر حتى يكتمل تسجيل الفيديو.');
  }catch(err){finishError(err&&err.message?err.message:'تحقّق من مساحة التخزين ودعم المتصفح.')}
 });
