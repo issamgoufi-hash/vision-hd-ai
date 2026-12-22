@@ -44,7 +44,10 @@ processBtn.addEventListener('click',async()=>{
  let canvas,stream,recorder,chunks=[],raf=0,stopped=false,timerId=0;
  const finishError=(msg)=>{if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch(e){}busy=false;processBtn.disabled=false;processBtn.textContent='إعادة المحاولة';setStatus('تعذّرت المعالجة',msg)};
  try{
-  video.pause();video.currentTime=0;await new Promise((resolve,reject)=>{if(video.readyState>=2)return resolve();video.onloadeddata=resolve;video.onerror=reject});
+  video.pause();video.currentTime=0;
+  // Start playback immediately inside the user's tap, before any await,
+  // so mobile browser user-activation rules do not block processing.
+  const playbackPromise=video.play();
   const heightChoice=document.getElementById('resolution').selectedIndex;
   const targetHeight=[720,1080,2160][heightChoice]||1080;
   const scale=targetHeight/video.videoHeight;
@@ -64,13 +67,13 @@ processBtn.addEventListener('click',async()=>{
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onerror=()=>finishError('حدث خطأ أثناء تسجيل الفيديو. جرّب دقة أقل أو مقطعاً أقصر.');
   recorder.onstop=()=>{
-   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);
+   if(stopped)return;stopped=true;if(raf)cancelAnimationFrame(raf);if(timerId)clearInterval(timerId);if(timerId)clearInterval(timerId);
    stream.getTracks().forEach(t=>t.stop());
    if(!chunks.length){finishError('لم ينتج المتصفح ملف فيديو.');return}
    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
    if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=URL.createObjectURL(blob);
-   resultVideo.src=resultUrl;downloadLink.href=resultUrl;downloadLink.download='vision-hd-enhanced.webm';
-   resultWrap.style.display='block';progress.value=100;progressText.textContent='اكتمل التصدير — '+(blob.size/1024/1024).toFixed(2)+' MB';
+   resultVideo.pause();resultVideo.src=resultUrl;resultVideo.load();downloadLink.href=resultUrl;downloadLink.download='vision-hd-enhanced.webm';
+   resultWrap.style.display='block';resultWrap.scrollIntoView({behavior:'smooth',block:'nearest'});progress.value=100;progressText.textContent='اكتمل التصدير — '+(blob.size/1024/1024).toFixed(2)+' MB. اضغط تشغيل لمشاهدة النتيجة.';
    busy=false;processBtn.disabled=false;processBtn.textContent='معالجة فيديو آخر';
    setStatus('اكتملت المعالجة المحلية','تم إنشاء ملف WebM. راجع النتيجة قبل اعتمادها؛ التحسينات هنا لونية وإعادة تحجيم وليست ترميماً بالذكاء الاصطناعي.');
    video.pause();video.playbackRate=1;
@@ -78,16 +81,16 @@ processBtn.addEventListener('click',async()=>{
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   recorder.start(1000);
   const startedAt=performance.now();
+  const clock=(v)=>{if(!Number.isFinite(v))return '--:--';v=Math.max(0,Math.floor(v));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
+  const updateTimer=()=>{const elapsedSec=Math.max(0,(performance.now()-startedAt)/1000);const current=Number.isFinite(video.currentTime)?video.currentTime:0;const duration=Number.isFinite(video.duration)?video.duration:0;const p=duration>0?Math.min(99,current/duration*100):0;const remainingSec=current>0?Math.max(0,elapsedSec*(duration-current)/current):Math.max(0,duration-current);progressText.textContent='جارٍ التحسين — '+Math.floor(p)+'% | المنقضي: '+clock(elapsedSec)+' | المتبقي تقريباً: '+clock(remainingSec)};
+  timerId=setInterval(updateTimer,500);updateTimer();
   const draw=()=>{
    if(stopped||recorder.state==='inactive')return;
    ctx.filter='brightness('+brightness+') contrast('+contrast+') saturate('+saturation+')';
    ctx.drawImage(video,0,0,outW,outH);ctx.filter='none';
    const p=video.duration?Math.min(99,video.currentTime/video.duration*100):0;
    progress.value=p;
-   const elapsedSec=Math.max(0,(performance.now()-startedAt)/1000);
-   const remainingSec=p>0?Math.max(0,elapsedSec*(100-p)/p):NaN;
-   const clock=(v)=>{if(!Number.isFinite(v))return '--:--';v=Math.max(0,Math.floor(v));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
-   progressText.textContent='جارٍ التحسين — '+Math.floor(p)+'% | المنقضي: '+clock(elapsedSec)+' | المتبقي تقريباً: '+clock(remainingSec);
+   updateTimer();
    if(video.ended){if(recorder.state!=='inactive')recorder.stop();return}
    raf=requestAnimationFrame(draw);
   };
