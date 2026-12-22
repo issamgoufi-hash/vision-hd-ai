@@ -33,7 +33,7 @@ button:disabled{opacity:.45}
 <input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime">
 <video id="sourceVideo" controls playsinline preload="metadata" style="display:none"></video>
 <div id="fileInfo" class="status">لم يتم اختيار فيديو بعد.</div>
-<button id="runBtn" disabled>2. اختبر توليد إطار وسيط</button>
+<button id="runBtn" disabled>2. اختبر سرعة توليد الإطارات (5 مرات)</button>
 <div class="meter" id="meter" hidden><i id="meterBar"></i></div>
 <div id="status" class="status">سيتم تشغيل النموذج داخل المتصفح. قد يحتاج أول تشغيل إلى تنزيل النموذج (نحو 21.5 MB).</div>
 </section>
@@ -144,19 +144,28 @@ runBtn.addEventListener('click',async function(){
   await seek(t0);resizeCanvas(video,canvases[0]);
   await seek(t0+frameGap);resizeCanvas(video,canvases[2]);
   if(canvases[0].width!==canvases[2].width||canvases[0].height!==canvases[2].height)throw new Error('تعذّر توحيد أبعاد الإطارين.');
-  say('تم استخراج الإطارين. يجري الآن توليد إطار جديد بينهما باستخدام RIFE…');progress(86);
+  say('تم استخراج الإطارين. سنقيس الآن خمس عمليات توليد متتالية؛ الأولى قد تشمل تهيئة إضافية من GPU…');progress(86);
   const feeds={
    img0:makeTensor(canvases[0]),
    img1:makeTensor(canvases[2]),
    timestep:new ort.Tensor('float32',new Float32Array([0.5]),[1])
   };
-  const outputs=await session.run(feeds);
-  const output=outputs.output||outputs[session.outputNames[0]];
-  if(!output)throw new Error('لم يُرجع النموذج إطاراً وسيطاً بالاسم المتوقع.');
-  drawOutput(output,canvases[1]);progress(100);
+  const runTimes=[];let output=null;
+  for(let i=0;i<5;i++){
+   const runStarted=performance.now();
+   const outputs=await session.run(feeds);
+   runTimes.push(performance.now()-runStarted);
+   output=outputs.output||outputs[session.outputNames[0]];
+   if(!output)throw new Error('لم يُرجع النموذج إطاراً وسيطاً بالاسم المتوقع.');
+   drawOutput(output,canvases[1]);progress(86+(i+1)*2.8);
+   say('اختبار السرعة: اكتملت العملية '+(i+1)+' من 5…');
+  }
+  const totalInference=runTimes.reduce((a,b)=>a+b,0);
+  const average=totalInference/runTimes.length;
+  const steady=runTimes.slice(1).reduce((a,b)=>a+b,0)/4;
   const elapsed=((performance.now()-started)/1000).toFixed(2);
-  resultInfo.textContent='نجح توليد إطار وسيط جديد.\nمحرك التشغيل: '+sessionProvider+'\nزمن الاختبار (يشمل التحميل إن كان أول تشغيل): '+elapsed+' ثانية\nأبعاد الإطار: '+output.dims[3]+' × '+output.dims[2];
-  say('نجح اختبار RIFE. تمت معالجة إطار وسيط واحد داخل المتصفح. هذا لا يثبت بعد سرعة معالجة فيديو كامل.');
+  resultInfo.textContent='نجح اختبار RIFE المتكرر.\nمحرك التشغيل: '+sessionProvider+'\nعدد عمليات التوليد: 5\nزمن العملية الأولى: '+(runTimes[0]/1000).toFixed(2)+' ثانية\nمتوسط العمليات الأربع التالية: '+(steady/1000).toFixed(2)+' ثانية لكل إطار\nمتوسط العمليات الخمس: '+(average/1000).toFixed(2)+' ثانية لكل إطار\nزمن الاختبار الكلي: '+elapsed+' ثانية\nأبعاد الإطار: '+output.dims[3]+' × '+output.dims[2]+'\nملاحظة: أُعيد استخدام زوج الإطارات نفسه لعزل سرعة النموذج؛ هذا ليس اختبار فيديو كامل.';
+  say('نجح اختبار RIFE. تمت خمس عمليات توليد متتالية داخل المتصفح.');
  }catch(error){say('فشل الاختبار: '+(error&&error.message?error.message:String(error)));resultInfo.textContent='لم تكتمل عملية توليد الإطار. أرسل نص الخطأ لنشخّصه.'}
  finally{busy=false;runBtn.disabled=false}
 });
