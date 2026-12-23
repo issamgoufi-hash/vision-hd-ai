@@ -21,8 +21,10 @@
 <h3>النتيجة</h3><div id="result"></div>
 <small class="warn">تنبيه: النموذج يولّد تفاصيل تقديرية وقد يغيّر بعض الملامح الدقيقة. ×4 يزيد عدد البكسلات 16 مرة؛ لا تختبر صورة كبيرة في البداية.</small>
 </section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.31.1/ort.webgpu.min.js"></script>
 <script type="module">
-import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js';
+const ort = window.ort;
+if (!ort?.InferenceSession?.create) throw new Error("تعذر تحميل ONNX Runtime من CDN");
 const MODEL='https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model_fp16.onnx';
 const file=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),preview=document.querySelector('#preview'),result=document.querySelector('#result');
 let image=null;
