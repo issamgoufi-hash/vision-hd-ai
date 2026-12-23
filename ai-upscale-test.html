@@ -24,13 +24,14 @@
 <script type="module">
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+ort.env.wasm.numThreads = 1;
 const MODEL='https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model.onnx';
 const file=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),preview=document.querySelector('#preview'),result=document.querySelector('#result');
 let image=null;
 file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;const url=URL.createObjectURL(f);image=new Image();image.onload=()=>{preview.replaceChildren(image);run.disabled=false;status.textContent='تم تحميل الصورة محلياً. اضغط زر الاختبار.'};image.src=url;result.replaceChildren()});
 function tensorFor(ctx,x,y,w,h){const d=ctx.getImageData(x,y,w,h).data,plane=w*h,out=new Float32Array(plane*3);for(let i=0;i<plane;i++){out[i]=d[i*4]/255;out[plane+i]=d[i*4+1]/255;out[plane*2+i]=d[i*4+2]/255}return out}
 run.addEventListener('click',async()=>{if(!image)return;run.disabled=true;result.textContent='';let session;try{
-status.textContent='جارٍ فحص دعم GPU…';if(!navigator.gpu){throw new Error('هذا المتصفح لا يوفّر WebGPU. أوقفنا الاختبار لتجنب تجميد الهاتف؛ لن نشغّل CPU تلقائياً.')}const provider='webgpu';session=await ort.InferenceSession.create(MODEL,{executionProviders:['webgpu']})
+status.textContent='جارٍ تجهيز محرك WASM/CPU للاختبار الصغير…';const provider='wasm/cpu';session=await ort.InferenceSession.create(MODEL,{executionProviders:['wasm']})
 const maxSide=128,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
 const src=document.createElement('canvas');src.width=w;src.height=h;const sctx=src.getContext('2d',{willReadFrequently:true});sctx.drawImage(image,0,0,w,h);
 const out=document.createElement('canvas');out.width=w*4;out.height=h*4;const octx=out.getContext('2d');
