@@ -34,7 +34,6 @@ run.addEventListener('click',async()=>{if(!image)return;run.disabled=true;result
 status.textContent='جارٍ تجهيز محرك WASM/CPU للاختبار الصغير…';const provider='wasm/cpu';session=await ort.InferenceSession.create(MODEL,{executionProviders:['wasm']})
 const maxSide=128,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
 const src=document.createElement('canvas');src.width=w;src.height=h;const sctx=src.getContext('2d',{willReadFrequently:true});sctx.drawImage(image,0,0,w,h);
-const out=document.createElement('canvas');out.width=w*4;out.height=h*4;const octx=out.getContext('2d');
 const input=tensorFor(sctx,0,0,w,h);
 const tensor=new ort.Tensor('float32',input,[1,3,h,w]);
 const feeds={[session.inputNames[0]]:tensor};
