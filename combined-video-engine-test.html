@@ -36,7 +36,7 @@ button:disabled{opacity:.45}.status{background:#0b1020;border:1px solid var(--li
 <label for="duration">مدة المعالجة</label>
 <select id="duration"><option value="0.5" selected>أول نصف ثانية — الاختبار الأول</option><option value="0.75">أول 0.75 ثانية</option><option value="1">أول ثانية — أثقل</option></select>
 <label for="modelSize">أقصى ضلع لإدخال النموذج</label>
-<select id="modelSize"><option value="384">384px — أخف للهاتف</option><option value="512" selected>512px — توازن أفضل</option></select>
+<select id="modelSize"><option value="384" selected>384px — أخف للهاتف</option><option value="512">512px — توازن أفضل</option></select>
 <div class="status warning">تنبيه: هذا اختبار تجريبي ثقيل. نأخذ عينات 15 إطاراً/ثانية ثم يولّد RIFE إطاراً بين كل عينتين ليصبح الخرج نحو 30 إطاراً/ثانية. يرفع Real-ESRGAN الإطارات ×4 من دقة النموذج المختارة. ابدأ بنصف ثانية فقط. قد يتوقف الهاتف إذا كانت ذاكرته أو GPU غير كافيين.</div>
 <div id="gpu" class="status">سيتم فحص WebGPU وتهيئة النموذجين عند البدء.</div>
 <button id="run" disabled>ابدأ اختبار المحركين معاً</button>
