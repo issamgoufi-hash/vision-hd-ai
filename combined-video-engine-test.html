@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b12">
+<title>VISION HD AI — اختبار دمج Real-ESRGAN + RIFE</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--line:#2b3550;--muted:#a4aec2;--text:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#302052 0,transparent 36%),var(--bg);color:var(--text);font-family:system-ui,Tahoma,Arial,sans-serif}
+main{max-width:850px;margin:auto;padding:18px 12px 42px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:22px}.brand{font-weight:900;letter-spacing:.06em}.brand span{color:#a78bfa}.pill{border:1px solid #514078;border-radius:30px;padding:6px 10px;color:#d5c8ff;font-size:11px}
+h1{font-size:clamp(24px,5vw,36px);margin:0 0 8px}.lead{color:var(--muted);line-height:1.85;margin:0 0 16px}
+.card{background:linear-gradient(155deg,#192235,#101622);border:1px solid var(--line);border-radius:17px;padding:15px;margin:13px 0}
+label{display:block;font-size:14px;margin:12px 0 7px;color:#dbe2f0}input,select{width:100%;padding:12px;background:#0b1020;border:1px solid var(--line);border-radius:10px;color:#dce3f2}
+video{display:block;width:100%;max-height:330px;background:#000;border-radius:11px;margin-top:12px}
+button,.download{display:block;width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(100deg,#7548e8,#3978e8);color:white;font-weight:800;font-size:15px;margin-top:13px;text-align:center;text-decoration:none}
+button:disabled{opacity:.45}.status{background:#0b1020;border:1px solid var(--line);border-radius:11px;padding:12px;color:#cbd5e1;font-size:13px;line-height:1.8;margin-top:12px;white-space:pre-line}
+.warning{border-color:#6c5329;background:#211b10;color:#f3d49a}progress{width:100%;height:13px;margin-top:12px;accent-color:#8b5cf6}
+.small{font-size:12px;color:var(--muted);line-height:1.8}.download{display:none;background:#17634d}.meta{color:#cbd5e1;font-size:13px;line-height:1.8;margin-top:10px;white-space:pre-line}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid figure{margin:0}.grid canvas{width:100%;height:auto;background:#000;border-radius:9px}.grid figcaption{font-size:12px;color:#cbd5e1;margin:0 0 6px}
+@media(max-width:560px){main{padding:14px 10px 34px}.card{padding:12px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand">VISION <span>HD</span> AI</div><div class="pill">فرع تجريبي مستقل</div></header>
+<h1>اختبار محرك تحسين الفيديو المدمج</h1>
+<p class="lead">يجمع هذا الاختبار بين Real-ESRGAN ×4 لاستعادة التفاصيل وRIFE لتوليد إطارات وسيطة. تتم المعالجة محلياً داخل المتصفح ولا يُرفع الفيديو إلى خادم.</p>
+<section class="card">
+<label for="file">1. اختر فيديو رياضياً قصيراً</label>
+<input id="file" type="file" accept="video/mp4,video/webm,video/quicktime">
+<div id="meta" class="meta">لم يتم اختيار ملف بعد.</div>
+<video id="preview" controls playsinline style="display:none"></video>
+</section>
+<section class="card">
+<h2 style="font-size:17px;margin:0 0 8px">2. إعدادات الاختبار</h2>
+<label for="duration">مدة المعالجة</label>
+<select id="duration"><option value="0.5" selected>أول نصف ثانية — الاختبار الأول</option><option value="0.75">أول 0.75 ثانية</option><option value="1">أول ثانية — أثقل</option></select>
+<label for="modelSize">أقصى ضلع لإدخال النموذج</label>
+<select id="modelSize"><option value="384">384px — أخف للهاتف</option><option value="512" selected>512px — توازن أفضل</option></select>
+<div class="status warning">تنبيه: هذا اختبار تجريبي ثقيل. نأخذ عينات 15 إطاراً/ثانية ثم يولّد RIFE إطاراً بين كل عينتين ليصبح الخرج نحو 30 إطاراً/ثانية. يرفع Real-ESRGAN الإطارات ×4 من دقة النموذج المختارة. ابدأ بنصف ثانية فقط. قد يتوقف الهاتف إذا كانت ذاكرته أو GPU غير كافيين.</div>
+<div id="gpu" class="status">سيتم فحص WebGPU وتهيئة النموذجين عند البدء.</div>
+<button id="run" disabled>ابدأ اختبار المحركين معاً</button>
+<progress id="progress" max="100" value="0" style="display:none"></progress>
+<div id="status" class="status">اختر فيديو أولاً.</div>
+<video id="result" controls playsinline style="display:none"></video>
+<a id="download" class="download" download="vision-hd-ai-combined-test.mp4">تنزيل الفيديو الناتج MP4</a>
+</section>
+<section class="card">
+<h2 style="font-size:17px;margin:0 0 10px">ما الذي يختبره هذا الإصدار؟</h2>
+<div class="small">① RIFE يعمل على WebAssembly/CPU لتوليد الإطار الوسيط.<br>② Real-ESRGAN يعمل على WebGPU لترميم/تكبير كل إطار أصلي ووسيط ×4.<br>③ Mediabunny يعيد تركيب MP4 ويحاول الاحتفاظ بمسار الصوت الأصلي.<br>④ لا يتم تعديل الملف الأصلي أو نشر هذا الاختبار على الموقع الرئيسي.</div>
+</section>
+<p class="small">هذه تجربة إثبات تقنية وليست وعداً بمطابقة فيديو مرجعي. قد يقدّر نموذج التحسين تفاصيل غير موجودة أو ينتج آثاراً حول الحركة السريعة. لا تغلق الصفحة أثناء المعالجة.</p>
+<a href="/" style="color:#b9aaff">← العودة إلى الموقع</a>
+</main>
+<script type="module">
+import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
+import * as MB from 'https://cdn.jsdelivr.net/npm/mediabunny@latest/+esm';
+const $=id=>document.getElementById(id),fileInput=$('file'),preview=$('preview'),meta=$('meta'),run=$('run'),statusBox=$('status'),progress=$('progress'),result=$('result'),download=$('download');
+const RIFE_MODEL='https://huggingface.co/edgetools/rife/resolve/main/rife49.onnx';
+const ESRGAN_MODEL='https://huggingface.co/skillsafe-ai/realesrgan-x4plus/resolve/main/model.onnx';
+const EXPECTED_ESRGAN_SHA='4851ec156207d271f5328605d0582eeb851e656227da8aca093ced9e60789291';
+const ORT_BASE='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+let file=null,fileUrl=null,resultUrl=null,rifeSession=null,esrganSession=null,busy=false;
+function say(s){statusBox.textContent=s}
+function pct(n){progress.style.display='block';progress.value=Math.max(0,Math.min(100,n))}
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function scaledSample(sample,maxSide){
+ const s=maxSide/Math.max(sample.displayWidth,sample.displayHeight);
+ const w=Math.max(32,Math.round(sample.displayWidth*s/32)*32);
+ const h=Math.max(32,Math.round(sample.displayHeight*s/32)*32);
+ const c=canvas(w,h),ctx=c.getContext('2d',{alpha:false});
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';sample.draw(ctx,0,0,w,h);
+ return c;
+}
+function makeTensor(c){
+ const p=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data;
+ const w=c.width,h=c.height,z=w*h,d=new Float32Array(z*3);
+ for(let i=0;i<z;i++){d[i]=p[i*4]/255;d[z+i]=p[i*4+1]/255;d[2*z+i]=p[i*4+2]/255}
+ return new ort.Tensor('float32',d,[1,3,h,w]);
+}
+function drawTensor(t,c){
+ const w=t.dims[3],h=t.dims[2],z=w*h,d=t.data;c.width=w;c.height=h;
+ const im=c.getContext('2d').createImageData(w,h);
+ for(let i=0;i<z;i++){im.data[i*4]=Math.round(Math.max(0,Math.min(1,d[i]))*255);im.data[i*4+1]=Math.round(Math.max(0,Math.min(1,d[z+i]))*255);im.data[i*4+2]=Math.round(Math.max(0,Math.min(1,d[2*z+i]))*255);im.data[i*4+3]=255}
+ c.getContext('2d').putImageData(im,0,0);
+}
+function drawTile(t,dest,dx,dy,cropX,cropY,coreW,coreH){
+ const w=t.dims[3],z=w*t.dims[2],d=t.data,sw=coreW*4,sh=coreH*4,im=new ImageData(sw,sh);
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+  const si=(y+cropY*4)*w+(x+cropX*4),di=y*sw+x;
+  im.data[di*4]=Math.round(Math.max(0,Math.min(1,d[si]))*255);
+  im.data[di*4+1]=Math.round(Math.max(0,Math.min(1,d[z+si]))*255);
+  im.data[di*4+2]=Math.round(Math.max(0,Math.min(1,d[2*z+si]))*255);
+  im.data[di*4+3]=255;
+ }
+ dest.getContext('2d').putImageData(im,dx*4,dy*4);
+}
+async function enhanceFrame(source){
+ const W=source.width,H=source.height,core=256,pad=12,dest=canvas(W*4,H*4);
+ let done=0,total=Math.ceil(W/core)*Math.ceil(H/core);
+ for(let y=0;y<H;y+=core)for(let x=0;x<W;x+=core){
+  const cw=Math.min(core,W-x),ch=Math.min(core,H-y),sx=Math.max(0,x-pad),sy=Math.max(0,y-pad),ex=Math.min(W,x+cw+pad),ey=Math.min(H,y+ch+pad);
+  const tw=ex-sx,th=ey-sy,tile=canvas(tw,th);
+  tile.getContext('2d',{willReadFrequently:true}).drawImage(source,sx,sy,tw,th,0,0,tw,th);
+  const outputs=await esrganSession.run({input:makeTensor(tile)}),out=outputs.output||outputs[esrganSession.outputNames[0]];
+  if(!out||out.dims.length!==4||out.dims[0]!==1||out.dims[1]!==3||out.dims[2]!==th*4||out.dims[3]!==tw*4)throw Error('خرج Real-ESRGAN غير مطابق للأبعاد المتوقعة.');
+  for(const v of out.data)if(!Number.isFinite(v))throw Error('خرج Real-ESRGAN قيمة غير صالحة.');
+  drawTile(out,dest,x,y,x-sx,y-sy,cw,ch);done++; 
+ }
+ return dest;
+}
+async function loadModels(){
+ if(!navigator.gpu)throw Error('WebGPU غير متاح في هذا المتصفح. نحتاج GPU حقيقياً لاختبار Real-ESRGAN.');
+ const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw Error('لم يتم العثور على GPU متوافق.');
+ const info=adapter.info||{};$('gpu').textContent='تم العثور على WebGPU: '+(info.description||info.device||'GPU متوافق')+'\nجارٍ تنزيل نموذج Real-ESRGAN والتحقق من بصمته…';
+ ort.env.logLevel='error';ort.env.wasm.wasmPaths=ORT_BASE;ort.env.wasm.numThreads=0;
+ const er=await fetch(ESRGAN_MODEL);if(!er.ok)throw Error('تعذر تنزيل Real-ESRGAN: HTTP '+er.status);
+ const eb=await er.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',eb))).map(v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==EXPECTED_ESRGAN_SHA)throw Error('فشل التحقق من SHA-256 لنموذج Real-ESRGAN؛ أوقفنا التشغيل.');
+ $('gpu').textContent='تم التحقق من Real-ESRGAN. جارٍ إنشاء جلسة WebGPU…';
+ esrganSession=await ort.InferenceSession.create(new Uint8Array(eb),{executionProviders:['webgpu'],graphOptimizationLevel:'all'});
+ if(esrganSession.inputNames[0]!=='input'||esrganSession.outputNames[0]!=='output')throw Error('أسماء مدخلات/مخرجات Real-ESRGAN غير متوقعة.');
+ say('تم تحميل Real-ESRGAN على WebGPU. جارٍ تنزيل RIFE…');pct(12);
+ const rr=await fetch(RIFE_MODEL);if(!rr.ok)throw Error('تعذر تنزيل نموذج RIFE: HTTP '+rr.status);
+ const rb=await rr.arrayBuffer();
+ rifeSession=await ort.InferenceSession.create(rb,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+ $('gpu').textContent='Real-ESRGAN: WebGPU\nRIFE: WASM/CPU\nتم تهيئة المحركين.';
+}
+fileInput.addEventListener('change',()=>{
+ file=fileInput.files&&fileInput.files[0];if(!file)return;
+ if(fileUrl)URL.revokeObjectURL(fileUrl);fileUrl=URL.createObjectURL(file);preview.src=fileUrl;preview.style.display='block';run.disabled=true;
+ preview.onloadedmetadata=()=>{
+  meta.textContent='الملف: '+file.name+'\nالحجم: '+(file.size/1048576).toFixed(1)+' MB\nالأبعاد الأصلية: '+preview.videoWidth+' × '+preview.videoHeight+'\nالمدة: '+preview.duration.toFixed(2)+' ثانية';
+  run.disabled=false;say('الفيديو جاهز. ابدأ بنصف ثانية فقط.');
+ };
+});
+run.addEventListener('click',async()=>{
+ if(!file||busy)return;busy=true;run.disabled=true;download.style.display='none';result.style.display='none';pct(1);
+ let input=null;
+ try{
+  await loadModels();
+  input=new MB.Input({source:new MB.BlobSource(file),formats:MB.ALL_FORMATS});
+  const vt=await input.getPrimaryVideoTrack();if(!vt)throw Error('لم يتم العثور على مسار فيديو.');
+  const at=await input.getPrimaryAudioTrack(),sourceW=await vt.getDisplayWidth(),sourceH=await vt.getDisplayHeight();
+  const totalDuration=await input.getDurationFromMetadata()||await input.computeDuration();
+  const clip=Math.min(Number($('duration').value),totalDuration),maxSide=Number($('modelSize').value);
+  const metrics=await vt.computeFrameRateMetrics({targetPacketCount:80}),sourceFps=metrics.bestGuessFrameRate||30;
+  const outputFps=15,modelW=Math.max(32,Math.round((sourceW*maxSide/Math.max(sourceW,sourceH))/32)*32),modelH=Math.max(32,Math.round((sourceH*maxSide/Math.max(sourceW,sourceH))/32)*32);
+  const outW=modelW*4,outH=modelH*4;
+  if(outW>4096||outH>4096)throw Error('أبعاد الخرج كبيرة جداً لهذا الاختبار.');
+  const output=new MB.Output({format:new MB.Mp4OutputFormat(),target:new MB.BufferTarget()});
+  let previous=null,previousTime=null,processed=0;
+  const estimate=Math.max(1,Math.ceil(clip*outputFps));
+  const conversion=await MB.Conversion.init({
+   input,output,trim:{end:clip},
+   video:{codec:'avc',forceTranscode:true,frameRate:outputFps,processedWidth:outW,processedHeight:outH,bitrate:Math.min(18000000,Math.max(5000000,outW*outH*30*0.035)),process:async sample=>{
+    const current=scaledSample(sample,maxSide),timestamp=sample.timestamp;
+    const enhancedCurrent=await enhanceFrame(current);
+    processed++;
+    if(!previous){
+     previous=current;previousTime=timestamp;
+     pct(20+Math.min(70,processed/estimate*70));
+     say('تحسين الإطار الأصلي… '+processed+' من نحو '+estimate+'\nReal-ESRGAN: WebGPU ×4\nRIFE: WASM/CPU');
+     return new MB.VideoSample(enhancedCurrent,{timestamp,duration:sample.duration});
+    }
+    const gap=Math.max(0.0001,timestamp-previousTime);
+    const feeds={img0:makeTensor(previous),img1:makeTensor(current),timestep:new ort.Tensor('float32',new Float32Array([0.5]),[1])};
+    const outputs=await rifeSession.run(feeds),mid=outputs.output||outputs[rifeSession.outputNames[0]];
+    if(!mid)throw Error('لم يُرجع RIFE إطاراً وسيطاً.');
+    const midCanvas=canvas(32,32);drawTensor(mid,midCanvas);
+    const enhancedMid=await enhanceFrame(midCanvas);
+    previous=current;previousTime=timestamp;
+    const half=gap/2;
+    const midSample=new MB.VideoSample(enhancedMid,{timestamp:timestamp-half,duration:half});
+    const currentSample=new MB.VideoSample(enhancedCurrent,{timestamp,duration:half});
+    processed++;pct(20+Math.min(70,processed/estimate*70));
+    say('دمج المحركين — الإطارات المعالجة: '+processed+'\nReal-ESRGAN: WebGPU ×4\nRIFE: WASM/CPU\nالخرج المستهدف: '+outW+' × '+outH+' عند نحو 30 FPS');
+    return [midSample,currentSample];
+   }},
+   audio:at?{codec:'aac'}:{discard:true}
+  });
+  if(!conversion.isValid)throw Error('تعذر تجهيز التصدير: '+(conversion.discardedTracks||[]).map(x=>x.reason||'مسار غير مدعوم').join('، '));
+  say('بدأت معالجة '+clip.toFixed(2)+' ثانية. قد تستغرق وقتاً طويلاً على الهاتف…');
+  await conversion.execute();
+  const buffer=output.target.buffer;if(!buffer||!buffer.byteLength)throw Error('ملف MP4 الناتج فارغ.');
+  const blob=new Blob([buffer],{type:'video/mp4'});if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=URL.createObjectURL(blob);
+  result.src=resultUrl;result.style.display='block';download.href=resultUrl;download.download='vision-hd-ai-realesrgan-rife-test.mp4';download.style.display='block';pct(100);
+  say('اكتمل إنشاء فيديو الاختبار.\nالمصدر: '+sourceW+' × '+sourceH+'\nدقة إدخال النماذج: '+modelW+' × '+modelH+'\nدقة الخرج: '+outW+' × '+outH+'\nمعدل الإطارات: نحو 30 FPS بعد RIFE\nالصوت: '+(at?'تم تضمين AAC':'لا يوجد مسار صوت')+'\nالحجم: '+(blob.size/1048576).toFixed(2)+' MB\nقارن الوضوح والحركة مع الأصل قبل أي اعتماد.');
+ }catch(e){say('لم يكتمل الاختبار.\n'+(e&&e.message?e.message:String(e))+'\nلم يتم تغيير الفيديو الأصلي.');}
+ finally{try{if(input)input.dispose()}catch(e){}busy=false;run.disabled=false;run.textContent='إعادة اختبار المحركين';}
+});
+</script></body></html>
