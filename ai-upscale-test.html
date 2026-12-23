@@ -30,8 +30,8 @@ let image=null;
 file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;const url=URL.createObjectURL(f);image=new Image();image.onload=()=>{preview.replaceChildren(image);run.disabled=false;status.textContent='تم تحميل الصورة محلياً. اضغط زر الاختبار.'};image.src=url;result.replaceChildren()});
 function tensorFor(ctx,x,y,w,h){const d=ctx.getImageData(x,y,w,h).data,plane=w*h,out=new Float32Array(plane*3);for(let i=0;i<plane;i++){out[i]=d[i*4]/255;out[plane+i]=d[i*4+1]/255;out[plane*2+i]=d[i*4+2]/255}return out}
 run.addEventListener('click',async()=>{if(!image)return;run.disabled=true;result.textContent='';let session;try{
-status.textContent='جارٍ تحميل نموذج الذكاء الاصطناعي…';let provider='webgpu';try{session=await ort.InferenceSession.create(MODEL,{executionProviders:['webgpu']})}catch(e){provider='wasm';status.textContent='تعذر تشغيل GPU؛ نجرب CPU (قد يكون أبطأ)…';session=await ort.InferenceSession.create(MODEL,{executionProviders:['wasm']})}
-const maxSide=512,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
+status.textContent='جارٍ فحص دعم GPU…';if(!navigator.gpu){throw new Error('هذا المتصفح لا يوفّر WebGPU. أوقفنا الاختبار لتجنب تجميد الهاتف؛ لن نشغّل CPU تلقائياً.')}const provider='webgpu';session=await ort.InferenceSession.create(MODEL,{executionProviders:['webgpu']})
+const maxSide=128,scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
 const src=document.createElement('canvas');src.width=w;src.height=h;const sctx=src.getContext('2d',{willReadFrequently:true});sctx.drawImage(image,0,0,w,h);
 const out=document.createElement('canvas');out.width=w*4;out.height=h*4;const octx=out.getContext('2d');
 const tile=128,overlap=8,step=tile-overlap;let done=0,total=Math.ceil(w/step)*Math.ceil(h/step);
