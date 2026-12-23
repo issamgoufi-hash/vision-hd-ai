@@ -96,7 +96,6 @@ function drawTensorTile(t,canvas,dx,dy,cropX,cropY,coreW,coreH){
 async function runTiled(session,sourceCanvas,destCanvas){
  const W=sourceCanvas.width,H=sourceCanvas.height,core=256,pad=12;
  destCanvas.width=W*4;destCanvas.height=H*4;
- const ctx=destCanvas.getContext('2d',{alpha:false});
  let count=0,total=Math.ceil(W/core)*Math.ceil(H/core),globalMin=Infinity,globalMax=-Infinity,nonFinite=0;
  for(let y=0;y<H;y+=core)for(let x=0;x<W;x+=core){
   const cw=Math.min(core,W-x),ch=Math.min(core,H-y);
@@ -110,7 +109,7 @@ async function runTiled(session,sourceCanvas,destCanvas){
   const stats=tensorStats(out);globalMin=Math.min(globalMin,stats.min);globalMax=Math.max(globalMax,stats.max);nonFinite+=stats.nonFinite;
   if(stats.nonFinite)throw new Error('النموذج أعاد قيماً غير رقمية؛ أوقفنا العرض حتى لا نظهر نتيجة مضللة.');
   drawTensorTile(out,destCanvas,x,y,x-sx,y-sy,cw,ch);
-  count++;say('تحسين الإطار على WebGPU…\\nالقطع المنجزة: '+count+' / '+total);
+  count++;say('تحسين الإطار على WebGPU…\nالقطع المنجزة: '+count+' / '+total);
  }
  return {count,total,min:globalMin,max:globalMax,nonFinite};
 }
@@ -143,8 +142,8 @@ run.addEventListener('click',async()=>{
   if(!blob)throw new Error('تعذّر تجهيز صورة النتيجة.');
   if(modelUrl)URL.revokeObjectURL(modelUrl);modelUrl=URL.createObjectURL(blob);
   const link=$('download');link.href=modelUrl;link.style.display='block';
-  say('اكتمل اختبار إطار واحد عبر جلسة WebGPU.\\nالمصدر: '+W+' × '+H+'\\nخرج ×4: '+enhanced.width+' × '+enhanced.height+'\\nتقسيمات المعالجة: '+result.count+'\\nنطاق خرج النموذج قبل القص للعرض: '+result.min.toFixed(5)+' إلى '+result.max.toFixed(5)+'\\nGPU: '+(info.description||info.device||'WebGPU adapter متاح')+'\\nProvider: webgpu فقط — لم نفعّل CPU fallback.\\nقارن التفاصيل عند التكبير؛ هذا لا يثبت بعد جودة الفيديو الكامل أو سرعة الهاتف.');
- }catch(e){say('لم يكتمل الاختبار.\\n'+(e&&e.message?e.message:String(e))+'\\nلم يتم تغيير الفيديو الأصلي.');}
+  say('اكتمل اختبار إطار واحد عبر جلسة WebGPU.\nالمصدر: '+W+' × '+H+'\nخرج ×4: '+enhanced.width+' × '+enhanced.height+'\nتقسيمات المعالجة: '+result.count+'\nنطاق خرج النموذج قبل القص للعرض: '+result.min.toFixed(5)+' إلى '+result.max.toFixed(5)+'\nGPU: '+(info.description||info.device||'WebGPU adapter متاح')+'\nProvider: webgpu فقط — لم نفعّل CPU fallback.\nقارن التفاصيل عند التكبير؛ هذا لا يثبت بعد جودة الفيديو الكامل أو سرعة الهاتف.');
+ }catch(e){say('لم يكتمل الاختبار.\n'+(e&&e.message?e.message:String(e))+'\nلم يتم تغيير الفيديو الأصلي.');}
  finally{if(session)try{await session.release()}catch(e){}busy=false;run.disabled=false;run.textContent='إعادة اختبار الإطار';}
 });
 </script>
