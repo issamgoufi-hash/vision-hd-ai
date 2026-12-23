@@ -28,6 +28,7 @@ export async function onRequest(context) {
   const headers = new Headers(response.headers);
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+  headers.set("X-RIFE-Middleware", "executed");
 
   console.log("[RIFE MIDDLEWARE] response before return", {
     status: response.status,
