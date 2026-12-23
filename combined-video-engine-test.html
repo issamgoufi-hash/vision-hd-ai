@@ -118,7 +118,7 @@ async function loadModels(){
  const eb=await er.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',eb))).map(v=>v.toString(16).padStart(2,'0')).join('');
  if(hash!==EXPECTED_ESRGAN_SHA)throw Error('فشل التحقق من SHA-256 لنموذج Real-ESRGAN؛ أوقفنا التشغيل.');
  $('gpu').textContent='تم التحقق من Real-ESRGAN. جارٍ إنشاء جلسة WebGPU…';
- esrganSession=await ort.InferenceSession.create(new Uint8Array(eb),{executionProviders:['webgpu'],graphOptimizationLevel:'all'});
+ esrganSession=await ort.InferenceSession.create(new Uint8Array(eb),{executionProviders:['webgpu'],graphOptimizationLevel:'disabled'});
  if(esrganSession.inputNames[0]!=='input'||esrganSession.outputNames[0]!=='output')throw Error('أسماء مدخلات/مخرجات Real-ESRGAN غير متوقعة.');
  say('تم تحميل Real-ESRGAN على WebGPU. جارٍ تنزيل RIFE…');pct(12);
  const rr=await fetch(RIFE_MODEL);if(!rr.ok)throw Error('تعذر تنزيل نموذج RIFE: HTTP '+rr.status);
