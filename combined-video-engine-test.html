@@ -36,8 +36,8 @@ button:disabled{opacity:.45}.status{background:#0b1020;border:1px solid var(--li
 <label for="duration">مدة المعالجة</label>
 <select id="duration"><option value="0.5" selected>أول نصف ثانية — الاختبار الأول</option><option value="0.75">أول 0.75 ثانية</option><option value="1">أول ثانية — أثقل</option></select>
 <label for="modelSize">أقصى ضلع لإدخال النموذج</label>
-<select id="modelSize"><option value="384" selected>384px — أخف للهاتف</option><option value="512">512px — توازن أفضل</option></select>
-<div class="status warning">تنبيه: هذا اختبار تجريبي ثقيل. نأخذ عينات 15 إطاراً/ثانية ثم يولّد RIFE إطاراً بين كل عينتين ليصبح الخرج نحو 30 إطاراً/ثانية. يرفع Real-ESRGAN الإطارات ×4 من دقة النموذج المختارة. ابدأ بنصف ثانية فقط. قد يتوقف الهاتف إذا كانت ذاكرته أو GPU غير كافيين.</div>
+<select id="modelSize"><option value="256" selected>256px — اختبار خفيف للهاتف</option><option value="384">384px — حمل أعلى</option></select>
+<div class="status warning">تنبيه: لتشخيص فقدان GPU خفّضنا الحمل مؤقتاً: نأخذ 4 إطارات/ثانية ثم يولّد RIFE إطاراً وسيطاً بين كل عينتين (نحو 8 إطارات/ثانية). ابدأ بدقة 256px ونصف ثانية. هذا اختبار ثبات للمحركين، وليس إعداد الجودة النهائي.</div>
 <div id="gpu" class="status">سيتم فحص WebGPU وتهيئة النموذجين عند البدء.</div>
 <button id="run" disabled>ابدأ اختبار المحركين معاً</button>
 <progress id="progress" max="100" value="0" style="display:none"></progress>
@@ -145,7 +145,7 @@ run.addEventListener('click',async()=>{
   const totalDuration=await input.getDurationFromMetadata()||await input.computeDuration();
   const clip=Math.min(Number($('duration').value),totalDuration),maxSide=Number($('modelSize').value);
   const metrics=await vt.computeFrameRateMetrics({targetPacketCount:80}),sourceFps=metrics.bestGuessFrameRate||30;
-  const outputFps=15,modelW=Math.max(32,Math.round((sourceW*maxSide/Math.max(sourceW,sourceH))/32)*32),modelH=Math.max(32,Math.round((sourceH*maxSide/Math.max(sourceW,sourceH))/32)*32);
+  const outputFps=4,modelW=Math.max(32,Math.round((sourceW*maxSide/Math.max(sourceW,sourceH))/32)*32),modelH=Math.max(32,Math.round((sourceH*maxSide/Math.max(sourceW,sourceH))/32)*32);
   const outW=modelW*4,outH=modelH*4;
   if(outW>4096||outH>4096)throw Error('أبعاد الخرج كبيرة جداً لهذا الاختبار.');
   const output=new MB.Output({format:new MB.Mp4OutputFormat(),target:new MB.BufferTarget()});
@@ -174,7 +174,7 @@ run.addEventListener('click',async()=>{
     const midSample=new MB.VideoSample(enhancedMid,{timestamp:timestamp-half,duration:half});
     const currentSample=new MB.VideoSample(enhancedCurrent,{timestamp,duration:half});
     processed++;pct(20+Math.min(70,processed/estimate*70));
-    say('دمج المحركين — الإطارات المعالجة: '+processed+'\nReal-ESRGAN: WebGPU ×4\nRIFE: WASM/CPU\nالخرج المستهدف: '+outW+' × '+outH+' عند نحو 30 FPS');
+    say('دمج المحركين — الإطارات المعالجة: '+processed+'\nReal-ESRGAN: WebGPU ×4\nRIFE: WASM/CPU\nالخرج المستهدف: '+outW+' × '+outH+' عند نحو 8 FPS في اختبار الثبات');
     return [midSample,currentSample];
    }},
    audio:at?{codec:'aac'}:{discard:true}
@@ -185,7 +185,7 @@ run.addEventListener('click',async()=>{
   const buffer=output.target.buffer;if(!buffer||!buffer.byteLength)throw Error('ملف MP4 الناتج فارغ.');
   const blob=new Blob([buffer],{type:'video/mp4'});if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=URL.createObjectURL(blob);
   result.src=resultUrl;result.style.display='block';download.href=resultUrl;download.download='vision-hd-ai-realesrgan-rife-test.mp4';download.style.display='block';pct(100);
-  say('اكتمل إنشاء فيديو الاختبار.\nالمصدر: '+sourceW+' × '+sourceH+'\nدقة إدخال النماذج: '+modelW+' × '+modelH+'\nدقة الخرج: '+outW+' × '+outH+'\nمعدل الإطارات: نحو 30 FPS بعد RIFE\nالصوت: '+(at?'تم تضمين AAC':'لا يوجد مسار صوت')+'\nالحجم: '+(blob.size/1048576).toFixed(2)+' MB\nقارن الوضوح والحركة مع الأصل قبل أي اعتماد.');
+  say('اكتمل إنشاء فيديو الاختبار.\nالمصدر: '+sourceW+' × '+sourceH+'\nدقة إدخال النماذج: '+modelW+' × '+modelH+'\nدقة الخرج: '+outW+' × '+outH+'\nمعدل الإطارات: نحو 8 FPS بعد RIFE (اختبار ثبات منخفض الحمل)\nالصوت: '+(at?'تم تضمين AAC':'لا يوجد مسار صوت')+'\nالحجم: '+(blob.size/1048576).toFixed(2)+' MB\nقارن الوضوح والحركة مع الأصل قبل أي اعتماد.');
  }catch(e){say('لم يكتمل الاختبار.\n'+(e&&e.message?e.message:String(e))+'\nلم يتم تغيير الفيديو الأصلي.');}
  finally{try{if(input)input.dispose()}catch(e){}busy=false;run.disabled=false;run.textContent='إعادة اختبار المحركين';}
 });
