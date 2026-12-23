@@ -21,14 +21,18 @@
 <h3>النتيجة</h3><div id="result"></div>
 <small class="warn">تنبيه: النموذج يولّد تفاصيل تقديرية وقد يغيّر بعض الملامح الدقيقة. ×4 يزيد عدد البكسلات 16 مرة؛ لا تختبر صورة كبيرة في البداية.</small>
 </section>
+<script>
+// معاينة الصورة مستقلة عن محرك الذكاء الاصطناعي حتى لو فشل تحميل مكتبة ONNX.
+(()=>{const file=document.querySelector('#file'),preview=document.querySelector('#preview'),run=document.querySelector('#run'),status=document.querySelector('#status');let currentUrl=null;file.addEventListener('change',()=>{const f=file.files&&file.files[0];if(!f)return;if(!f.type.startsWith('image/')){status.textContent='الملف المختار ليس صورة مدعومة.';return;}if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=URL.createObjectURL(f);const img=new Image();img.onload=()=>{window.__visionSelectedImage=img;preview.replaceChildren(img);run.disabled=false;status.textContent='ظهرت الصورة بنجاح. يمكنك الآن تجربة التحسين.';window.dispatchEvent(new Event('vision-image-ready'));};img.onerror=()=>{preview.textContent='تعذر فتح الصورة. جرّب صورة JPG أو PNG.';status.textContent='فشل تحميل ملف الصورة.';};img.src=currentUrl;});})();
+</script>
 <script type="module">
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 ort.env.wasm.numThreads = 1;
 const MODEL='https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model.onnx';
 const file=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),preview=document.querySelector('#preview'),result=document.querySelector('#result');
-let image=null;
-file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;const url=URL.createObjectURL(f);image=new Image();image.onload=()=>{preview.replaceChildren(image);run.disabled=false;status.textContent='تم تحميل الصورة محلياً. اضغط زر الاختبار.'};image.src=url;result.replaceChildren()});
+let image=window.__visionSelectedImage||null;
+window.addEventListener('vision-image-ready',()=>{image=window.__visionSelectedImage;result.replaceChildren()});
 function tensorFor(ctx,x,y,w,h){const d=ctx.getImageData(x,y,w,h).data,plane=w*h,out=new Float32Array(plane*3);for(let i=0;i<plane;i++){out[i]=d[i*4]/255;out[plane+i]=d[i*4+1]/255;out[plane*2+i]=d[i*4+2]/255}return out}
 run.addEventListener('click',async()=>{if(!image)return;run.disabled=true;result.textContent='';let session;try{
 status.textContent='جارٍ تجهيز محرك WASM/CPU للاختبار الصغير…';const provider='wasm/cpu';session=await ort.InferenceSession.create(MODEL,{executionProviders:['wasm']})
