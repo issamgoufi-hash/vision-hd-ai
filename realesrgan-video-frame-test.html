@@ -75,41 +75,77 @@ function makeTensor(canvas){
  for(let i=0;i<z;i++){d[i]=p[i*4]/255;d[z+i]=p[i*4+1]/255;d[2*z+i]=p[i*4+2]/255}
  return new window.ort.Tensor('float32',d,[1,3,h,w]);
 }
-function renderTensor(t,canvas){
- const w=t.dims[3],h=t.dims[2],z=w*h,d=t.data;canvas.width=w;canvas.height=h;
- const im=canvas.getContext('2d').createImageData(w,h);
- for(let i=0;i<z;i++){im.data[i*4]=Math.round(Math.max(0,Math.min(1,d[i]))*255);im.data[i*4+1]=Math.round(Math.max(0,Math.min(1,d[z+i]))*255);im.data[i*4+2]=Math.round(Math.max(0,Math.min(1,d[2*z+i]))*255);im.data[i*4+3]=255}
- canvas.getContext('2d').putImageData(im,0,0);
+function tensorStats(t){
+ let min=Infinity,max=-Infinity,nonFinite=0;
+ for(let i=0;i<t.data.length;i++){const v=t.data[i];if(!Number.isFinite(v)){nonFinite++;continue}if(v<min)min=v;if(v>max)max=v}
+ return {min,max,nonFinite};
+}
+function drawTensorTile(t,canvas,dx,dy,cropX,cropY,coreW,coreH){
+ const w=t.dims[3],h=t.dims[2],z=w*h,d=t.data;
+ const x0=cropX,y0=cropY,sw=coreW,sh=coreH;
+ const im=new ImageData(sw*4,sh*4);
+ for(let y=0;y<sh*4;y++)for(let x=0;x<sw*4;x++){
+  const si=(y+y0*4)*w+(x+x0*4),di=y*sw*4+x;
+  im.data[di*4]=Math.round(Math.max(0,Math.min(1,d[si]))*255);
+  im.data[di*4+1]=Math.round(Math.max(0,Math.min(1,d[z+si]))*255);
+  im.data[di*4+2]=Math.round(Math.max(0,Math.min(1,d[2*z+si]))*255);
+  im.data[di*4+3]=255;
+ }
+ canvas.getContext('2d').putImageData(im,dx*4,dy*4);
+}
+async function runTiled(session,sourceCanvas,destCanvas){
+ const W=sourceCanvas.width,H=sourceCanvas.height,core=256,pad=12;
+ destCanvas.width=W*4;destCanvas.height=H*4;
+ const ctx=destCanvas.getContext('2d',{alpha:false});
+ let count=0,total=Math.ceil(W/core)*Math.ceil(H/core),globalMin=Infinity,globalMax=-Infinity,nonFinite=0;
+ for(let y=0;y<H;y+=core)for(let x=0;x<W;x+=core){
+  const cw=Math.min(core,W-x),ch=Math.min(core,H-y);
+  const sx=Math.max(0,x-pad),sy=Math.max(0,y-pad),ex=Math.min(W,x+cw+pad),ey=Math.min(H,y+ch+pad);
+  const tw=ex-sx,th=ey-sy,tile=document.createElement('canvas');tile.width=tw;tile.height=th;
+  tile.getContext('2d',{willReadFrequently:true}).drawImage(sourceCanvas,sx,sy,tw,th,0,0,tw,th);
+  const result=await session.run({input:makeTensor(tile)});
+  const out=result[session.outputNames[0]];
+  if(!out||out.dims.length!==4||out.dims[0]!==1||out.dims[1]!==3||out.dims[2]!==th*4||out.dims[3]!==tw*4)
+   throw new Error('شكل خرج النموذج غير مطابق للعقد المتوقع: '+(out?out.dims.join(' × '):'لا يوجد خرج'));
+  const stats=tensorStats(out);globalMin=Math.min(globalMin,stats.min);globalMax=Math.max(globalMax,stats.max);nonFinite+=stats.nonFinite;
+  if(stats.nonFinite)throw new Error('النموذج أعاد قيماً غير رقمية؛ أوقفنا العرض حتى لا نظهر نتيجة مضللة.');
+  drawTensorTile(out,destCanvas,x,y,x-sx,y-sy,cw,ch);
+  count++;say('تحسين الإطار على WebGPU…\\nالقطع المنجزة: '+count+' / '+total);
+ }
+ return {count,total,min:globalMin,max:globalMax,nonFinite};
 }
 run.addEventListener('click',async()=>{
  if(busy||!video.src)return;busy=true;run.disabled=true;$('download').style.display='none';
- let session=null;
+ let session=null,modelUrl=null;
  try{
-  if(!('gpu'in navigator))throw new Error('هذا المتصفح لا يوفّر WebGPU. لم نستخدم CPU كبديل حتى لا نخلط بين الاختبارين.');
+  if(!('gpu'in navigator))throw new Error('هذا المتصفح لا يوفّر WebGPU. لم نستخدم CPU كبديل.');
   const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw new Error('لم يتم العثور على GPU متوافق مع WebGPU.');
-  const info=adapter.info||{};say('تم العثور على WebGPU. جارٍ تجهيز النموذج…\nGPU: '+(info.description||info.device||'غير معلن'));
+  const info=adapter.info||{};
+  say('تم العثور على WebGPU. جارٍ تنزيل النموذج والتحقق من بصمته…');
   const t=Number(time.value);await seek(t);
-  const max=256,scale=Math.min(1,max/Math.max(video.videoWidth,video.videoHeight));
-  const w=Math.max(32,Math.floor(video.videoWidth*scale/4)*4),h=Math.max(32,Math.floor(video.videoHeight*scale/4)*4);
-  const inputCanvas=document.createElement('canvas');inputCanvas.width=w;inputCanvas.height=h;
-  const ictx=inputCanvas.getContext('2d',{willReadFrequently:true});ictx.imageSmoothingEnabled=true;ictx.imageSmoothingQuality='high';ictx.drawImage(video,0,0,w,h);
-  const original=$('original');original.width=w*4;original.height=h*4;
-  const octx=original.getContext('2d');octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';octx.drawImage(inputCanvas,0,0,w*4,h*4);
-  say('جارٍ تنزيل Real-ESRGAN x4plus (نحو 64 MB)…');
+  const W=video.videoWidth,H=video.videoHeight;
+  const source=document.createElement('canvas');source.width=W;source.height=H;
+  source.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,W,H);
+  const original=$('original');original.width=W;original.height=H;
+  original.getContext('2d').drawImage(source,0,0);
   const model='https://huggingface.co/skillsafe-ai/realesrgan-x4plus/resolve/main/model.onnx';
-  session=await window.ort.InferenceSession.create(model,{executionProviders:['webgpu'],graphOptimizationLevel:'all'});
-  say('النموذج جاهز. جارٍ تحسين إطار واحد على GPU…');
-  const output=await session.run({input:makeTensor(inputCanvas)});
-  const out=output.output||output[session.outputNames[0]];
-  if(!out)throw new Error('لم يُرجع النموذج نتيجة.');
-  if(out.dims[2]!==h*4||out.dims[3]!==w*4)throw new Error('أبعاد خرج النموذج غير متوقعة: '+out.dims.join(' × '));
-  const enhanced=$('enhanced');renderTensor(out,enhanced);
-  const blob=await new Promise(resolve=>enhanced.toBlob(resolve,'image/png'));
+  const response=await fetch(model);if(!response.ok)throw new Error('تعذر تنزيل النموذج: HTTP '+response.status);
+  const bytes=await response.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(v=>v.toString(16).padStart(2,'0')).join('');
+  const expected='4851ec156207d271f5328605d0582eeb851e656227da8aca093ced9e60789291';
+  if(hash!==expected)throw new Error('فشل التحقق من بصمة النموذج SHA-256؛ لم نشغّل ملفاً غير مطابق.');
+  say('تم التحقق من النموذج. جارٍ إنشاء جلسة WebGPU…');
+  session=await window.ort.InferenceSession.create(new Uint8Array(bytes),{executionProviders:['webgpu'],graphOptimizationLevel:'all'});
+  if(session.inputNames.length!==1||session.inputNames[0]!=='input'||session.outputNames.length!==1||session.outputNames[0]!=='output')
+   throw new Error('أسماء مدخلات/مخرجات النموذج لا تطابق بطاقة النموذج: '+session.inputNames.join(',')+' → '+session.outputNames.join(','));
+  const result=await runTiled(session,source,$('enhanced'));
+  const enhanced=$('enhanced'),blob=await new Promise(resolve=>enhanced.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('تعذّر تجهيز صورة النتيجة.');
-  const url=URL.createObjectURL(blob),link=$('download');link.href=url;link.style.display='block';
-  say('نجح اختبار Real-ESRGAN x4plus عبر WebGPU.\nالإطار الأصلي: '+video.videoWidth+' × '+video.videoHeight+'\nمدخل النموذج: '+w+' × '+h+'\nالناتج: '+enhanced.width+' × '+enhanced.height+'\nGPU: '+(info.description||info.device||'WebGPU متاح')+'\nهذا نجاح لإطار واحد فقط؛ لا يثبت بعد قدرة الهاتف على معالجة فيديو كامل.');
- }catch(e){say('لم ينجح اختبار GPU.\n'+(e&&e.message?e.message:String(e))+'\nلم يتم تغيير الفيديو الأصلي. أرسل نص الخطأ إذا ظهر.')}
- finally{if(session)try{await session.release()}catch(e){}busy=false;run.disabled=false;run.textContent='إعادة اختبار الإطار'};
+  if(modelUrl)URL.revokeObjectURL(modelUrl);modelUrl=URL.createObjectURL(blob);
+  const link=$('download');link.href=modelUrl;link.style.display='block';
+  say('اكتمل اختبار إطار واحد عبر جلسة WebGPU.\\nالمصدر: '+W+' × '+H+'\\nخرج ×4: '+enhanced.width+' × '+enhanced.height+'\\nتقسيمات المعالجة: '+result.count+'\\nنطاق خرج النموذج قبل القص للعرض: '+result.min.toFixed(5)+' إلى '+result.max.toFixed(5)+'\\nGPU: '+(info.description||info.device||'WebGPU adapter متاح')+'\\nProvider: webgpu فقط — لم نفعّل CPU fallback.\\nقارن التفاصيل عند التكبير؛ هذا لا يثبت بعد جودة الفيديو الكامل أو سرعة الهاتف.');
+ }catch(e){say('لم يكتمل الاختبار.\\n'+(e&&e.message?e.message:String(e))+'\\nلم يتم تغيير الفيديو الأصلي.');}
+ finally{if(session)try{await session.release()}catch(e){}busy=false;run.disabled=false;run.textContent='إعادة اختبار الإطار';}
 });
 </script>
 </body></html>
