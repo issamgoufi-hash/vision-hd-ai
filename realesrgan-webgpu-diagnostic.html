@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b12">
+<title>VISION HD AI — تشخيص WebGPU</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--panel:#151c2b;--line:#2b3550;--muted:#a4aec2;--text:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#302052 0,transparent 36%),var(--bg);color:var(--text);font-family:system-ui,Tahoma,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:18px 13px 45px}.top{display:flex;justify-content:space-between;gap:10px;align-items:center}.brand{font-weight:900;letter-spacing:.05em}.brand span{color:#a78bfa}.pill{border:1px solid #514078;border-radius:30px;padding:6px 10px;color:#d5c8ff;font-size:11px}
+h1{font-size:clamp(24px,5vw,34px);margin:22px 0 8px}.lead{color:var(--muted);line-height:1.85}.card{background:linear-gradient(155deg,#192235,#101622);border:1px solid var(--line);border-radius:17px;padding:15px;margin:14px 0}
+label{display:block;margin:12px 0 8px;font-size:14px}input[type=file]{width:100%;padding:11px;background:#0b1020;border:1px solid var(--line);border-radius:10px;color:#dce3f2}video{width:100%;max-height:240px;background:#000;border-radius:10px;margin-top:10px}
+button{width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(100deg,#7548e8,#3978e8);color:white;font-weight:800;font-size:15px;margin-top:13px}button:disabled{opacity:.5}
+.status,pre{background:#0b1020;border:1px solid var(--line);border-radius:10px;padding:12px;color:#d5dbea;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}pre{max-height:360px;overflow:auto;direction:ltr;text-align:left}.warning{border-color:#6c5329;background:#211b10;color:#f3d49a}.small{font-size:12px;color:var(--muted);line-height:1.8}
+</style>
+<script type="module">
+import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
+ort.env.debug = true;
+ort.env.logLevel = 'verbose';
+window.ort = ort;
+</script>
+</head>
+<body><main>
+<header class="top"><div class="brand">VISION <span>HD</span> AI</div><div class="pill">تشخيص تجريبي مستقل</div></header>
+<h1>تشخيص خطأ Real-ESRGAN WebGPU</h1>
+<p class="lead">هذا الاختبار لا يعالج الفيديو. يستخرج إطاراً واحداً ويصغّره إلى 64×64، ثم يشغّل النموذج مرة واحدة فقط حتى نعرف هل يفشل إنشاء GPU compute pipeline حتى مع مدخل صغير.</p>
+<section class="card">
+<label for="file">اختر الفيديو الموجود على جهازك</label>
+<input id="file" type="file" accept="video/*">
+<video id="video" controls playsinline style="display:none"></video>
+<div id="meta" class="status">لم يتم اختيار ملف.</div>
+<button id="run" disabled>تشغيل اختبار التشخيص</button>
+<div id="status" class="status">بانتظار الفيديو.</div>
+<div class="status warning">المعالجة محلية داخل المتصفح. لن نرفع الفيديو. لا تختبر هنا تحسين الفيديو الكامل؛ هذه تجربة قصيرة لا تتجاوز inference واحداً بحجم 64×64.</div>
+</section>
+<section class="card">
+<h2 style="font-size:17px;margin:0">سجل التشخيص التقني</h2>
+<p class="small">انسخ السجل كاملاً وأرسله إذا فشل الاختبار. قد يحتوي معلومات عن نوع المتصفح وGPU، لكنه لا يحتوي على الفيديو نفسه.</p>
+<pre id="log">بانتظار بدء الاختبار…</pre>
+</section>
+<p class="small"><a href="/combined-video-engine-test.html" style="color:#b9aaff">العودة إلى اختبار المحرك المدمج</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id),video=$('video'),file=$('file'),run=$('run'),status=$('status'),log=$('log');
+let objectUrl=null,busy=false;const lines=[];
+function write(...v){const s=v.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' ');lines.push(s);if(lines.length>220)lines.shift();log.textContent=lines.join('\n');}
+const oldError=console.error.bind(console),oldWarn=console.warn.bind(console);
+console.error=(...a)=>{write('[console.error]',...a);oldError(...a)};
+console.warn=(...a)=>{write('[console.warn]',...a);oldWarn(...a)};
+window.addEventListener('error',e=>write('[window.error]',e.message,e.filename,e.lineno,e.colno));
+window.addEventListener('unhandledrejection',e=>write('[unhandledrejection]',String(e.reason)));
+function say(s){status.textContent=s;write('[status]',s)}
+file.addEventListener('change',()=>{
+ const f=file.files&&file.files[0];if(!f)return;
+ if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);video.src=objectUrl;video.style.display='block';run.disabled=true;
+ video.onloadedmetadata=()=>{ $('meta').textContent='الملف: '+f.name+'\nالحجم: '+(f.size/1048576).toFixed(1)+' MB\nالأبعاد: '+video.videoWidth+' × '+video.videoHeight+'\nالمدة: '+video.duration.toFixed(2)+' ثانية';run.disabled=false;say('الفيديو جاهز.');};
+});
+function seek(t){return new Promise((resolve,reject)=>{const done=()=>{clean();resolve()},fail=()=>{clean();reject(new Error('تعذر استخراج إطار'))},clean=()=>{video.removeEventListener('seeked',done);video.removeEventListener('error',fail)};video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});video.currentTime=t;});}
+function tensor64(canvas){const c=document.createElement('canvas');c.width=64;c.height=64;c.getContext('2d').drawImage(canvas,0,0,64,64);const p=c.getContext('2d').getImageData(0,0,64,64).data,z=4096,d=new Float32Array(z*3);for(let i=0;i<z;i++){d[i]=p[i*4]/255;d[z+i]=p[i*4+1]/255;d[2*z+i]=p[i*4+2]/255;}return new window.ort.Tensor('float32',d,[1,3,64,64]);}
+run.addEventListener('click',async()=>{
+ if(busy||!video.src)return;busy=true;run.disabled=true;lines.length=0;log.textContent='';
+ let session=null;
+ try{
+  if(!('gpu'in navigator))throw new Error('navigator.gpu غير متاح في هذا المتصفح.');
+  const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw new Error('requestAdapter أعاد null.');
+  const info=adapter.info||{};write('[device]',{userAgent:navigator.userAgent,ortVersion:window.ort.version||'unknown',adapterInfo:info,limits:{maxBufferSize:adapter.limits.maxBufferSize,maxStorageBufferBindingSize:adapter.limits.maxStorageBufferBindingSize,maxComputeWorkgroupStorageSize:adapter.limits.maxComputeWorkgroupStorageSize,maxComputeInvocationsPerWorkgroup:adapter.limits.maxComputeInvocationsPerWorkgroup}});
+  say('1/4 استخراج إطار صغير…');await seek(Math.min(1,Math.max(0,video.duration-.05)));
+  const frame=document.createElement('canvas');frame.width=video.videoWidth;frame.height=video.videoHeight;frame.getContext('2d').drawImage(video,0,0);
+  const input=tensor64(frame);write('[input]',{dims:input.dims,type:input.type,length:input.data.length});
+  say('2/4 تنزيل النموذج والتحقق من SHA-256…');
+  const url='https://huggingface.co/skillsafe-ai/realesrgan-x4plus/resolve/main/model.onnx';
+  const response=await fetch(url);if(!response.ok)throw new Error('model HTTP '+response.status);
+  const bytes=await response.arrayBuffer();const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(v=>v.toString(16).padStart(2,'0')).join('');
+  const expected='4851ec156207d271f5328605d0582eeb851e656227da8aca093ced9e60789291';
+  write('[model]',{bytes:bytes.byteLength,sha256:hash,expected,verified:hash===expected});if(hash!==expected)throw new Error('بصمة النموذج غير مطابقة؛ أوقفنا التشغيل.');
+  say('3/4 إنشاء جلسة WebGPU مع تعطيل graph optimization لتقليل المتغيرات…');
+  session=await window.ort.InferenceSession.create(new Uint8Array(bytes),{executionProviders:['webgpu'],graphOptimizationLevel:'disabled'});
+  write('[session]',{inputs:session.inputNames,outputs:session.outputNames});
+  say('4/4 تنفيذ inference واحد بحجم 64×64…');
+  const started=performance.now();const result=await session.run({input});const elapsed=performance.now()-started;
+  const out=result[session.outputNames[0]];let min=Infinity,max=-Infinity,bad=0;
+  for(const v of out.data){if(!Number.isFinite(v)){bad++;continue;}min=Math.min(min,v);max=Math.max(max,v);}
+  write('[output]',{dims:out.dims,type:out.type,length:out.data.length,min,max,nonFinite:bad});
+  say('نجح الاختبار: نفّذ Real-ESRGAN inference على WebGPU.\nالوقت: '+elapsed.toFixed(0)+' ms\nشكل الخرج: '+out.dims.join(' × ')+'\nهذا يثبت تشغيل inference صغير فقط، ولا يثبت بعد أن معالجة فيديو كامل ستكون سريعة أو مستقرة.');
+ }catch(e){write('[caught error]',e&&e.stack?e.stack:String(e));say('فشل الاختبار.\n'+(e&&e.message?e.message:String(e))+'\nاحتفظ بسجل التشخيص وأرسله. لم يتم تعديل الفيديو الأصلي.');}
+ finally{if(session)try{await session.release()}catch(e){write('[release error]',String(e))}busy=false;run.disabled=false;}
+});
+</script></body></html>
