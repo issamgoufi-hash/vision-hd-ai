@@ -24,7 +24,7 @@
 <script type="module">
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
-const MODEL='https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model_fp16.onnx';
+const MODEL='https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model.onnx';
 const file=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),preview=document.querySelector('#preview'),result=document.querySelector('#result');
 let image=null;
 file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;const url=URL.createObjectURL(f);image=new Image();image.onload=()=>{preview.replaceChildren(image);run.disabled=false;status.textContent='تم تحميل الصورة محلياً. اضغط زر الاختبار.'};image.src=url;result.replaceChildren()});
